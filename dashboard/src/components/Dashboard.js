@@ -9,14 +9,14 @@ import Orders from "./Orders";
 import Positions from "./Positions";
 import Summary from "./Summary";
 import WatchList from "./WatchList";
-import GeneralContext from "./GeneralContext";
+//import GeneralContext from "./GeneralContext";
 
 const Dashboard = () => {
   return (
     <div className="dashboard-container">
-      <GeneralContext>
+      
         <WatchList />
-      </GeneralContext>
+      
       <div className="content">
         <Routes>
           <Route exact path="/" element={<Summary />} />
