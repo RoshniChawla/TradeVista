@@ -7,14 +7,40 @@ import { GeneralContextProvider } from "./components/GeneralContext";
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 
+// const token = localStorage.getItem("token");
+
+// if (!token) {
+//   window.location.href = "http://localhost:3000/login";
+// }
+
+// STEP 1: Check if token is present in URL
+const params = new URLSearchParams(window.location.search);
+const urlToken = params.get("token");
+
+// STEP 2: If token exists in URL, save it
+if (urlToken) {
+  localStorage.setItem("token", urlToken);
+
+  // Remove token from URL
+  window.history.replaceState({}, "", "/");
+}
+
+// STEP 3: Check localStorage
+const token = localStorage.getItem("token");
+
+// STEP 4: If still no token, go to login
+if (!token) {
+  window.location.href = "http://localhost:3000/login";
+}
+
 root.render(
- <React.StrictMode>
-  <BrowserRouter>
-    <GeneralContextProvider>
-      <Routes>
-        <Route path="/*" element={<Home />} />
-      </Routes>
-    </GeneralContextProvider>
-  </BrowserRouter>
-</React.StrictMode>
+  <React.StrictMode>
+    <BrowserRouter>
+      <GeneralContextProvider>
+        <Routes>
+          <Route path="/*" element={<Home />} />
+        </Routes>
+      </GeneralContextProvider>
+    </BrowserRouter>
+  </React.StrictMode>
 );
