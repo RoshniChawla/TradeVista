@@ -10,7 +10,8 @@ const Holdings = () => {
   useEffect(() => {
     const token = localStorage.getItem("token");
     console.log(token);
-    axios.get("http://localhost:3002/allHoldings", {
+    console.log("Dashboard API:", process.env.REACT_APP_API_URL);
+    axios.get(`${process.env.REACT_APP_API_URL}/allHoldings`, {
   headers: {
     Authorization: `Bearer ${token}`,
   },

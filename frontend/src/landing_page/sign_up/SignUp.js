@@ -13,8 +13,8 @@ function SignUp() {
     e.preventDefault();
 
     try {
-      const response = await axios.post(
-        "http://localhost:3002/register",
+      console.log("API URL:", process.env.REACT_APP_API_URL);
+      const response = await axios.post(`${process.env.REACT_APP_API_URL}/register`,
         {
           fullName,
           email,

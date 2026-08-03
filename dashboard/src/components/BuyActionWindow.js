@@ -13,19 +13,35 @@ const BuyActionWindow = ({ uid }) => {
   const generalContext = useContext(GeneralContext);
 
   const handleBuyClick = async () => {
-    try {
-      await axios.post("http://localhost:3002/newOrder", {
+  try {
+    const token = localStorage.getItem("token");
+
+    console.log("API URL:", process.env.REACT_APP_API_URL);
+    console.log("Token:", token);
+
+    await axios.post(
+      `${process.env.REACT_APP_API_URL}/newOrder`,
+      {
         name: uid,
         qty: stockQuantity,
         price: stockPrice,
         mode: "BUY",
-      });
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
 
-      generalContext.closeBuyWindow();
-    } catch (err) {
-      console.error(err);
-    }
-  };
+    alert("Order placed successfully!");
+
+    generalContext.closeBuyWindow();
+  } catch (err) {
+    console.error(err);
+    alert(err.response?.data?.message || "Failed to place order");
+  }
+};
 
   const handleCancelClick = () => {
     generalContext.closeBuyWindow();
