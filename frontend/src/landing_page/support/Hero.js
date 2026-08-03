@@ -10,7 +10,7 @@ function Hero() {
       id="supportWrapper"
     >
       <h4>Support Portal</h4>
-      <a href="">Track Tickets</a>
+      <a href="/">Track Tickets</a>
     </div>
 
     <div className="row pt-5 pb-5">
@@ -22,10 +22,10 @@ function Hero() {
         <input placeholder="Eg. how do I activate F&O" />
 
         <div className="d-flex flex-wrap gap-3 mt-3">
-          <a href="">Track account opening</a>
-          <a href="">Track segment activation</a>
-          <a href="">Intraday margins</a>
-          <a href="">Kite user manual</a>
+          <a href="/">Track account opening</a>
+          <a href="/">Track segment activation</a>
+          <a href="/">Intraday margins</a>
+          <a href="/">Kite user manual</a>
         </div>
       </div>
 
@@ -34,10 +34,10 @@ function Hero() {
 
         <ol>
           <li>
-            <a href="">Current Takeovers and Delisting - January 2024</a>
+            <a href="/">Current Takeovers and Delisting - January 2024</a>
           </li>
           <li>
-            <a href="">Latest Intraday leverages - MIS & CO</a>
+            <a href="/">Latest Intraday leverages - MIS & CO</a>
           </li>
         </ol>
       </div>
