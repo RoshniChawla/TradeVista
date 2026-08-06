@@ -11,8 +11,8 @@ function Navbar() {
         {/* Logo */}
         <Link className="navbar-brand" to="/">
           <img
-            src="media/images/logo.svg"
-            alt="TradeVista Logo"
+            src="media/images/TradeVista_Logo.png"
+            alt="Zerodha Logo"
             style={{ width: "25%" }}
           />
         </Link>

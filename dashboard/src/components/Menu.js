@@ -19,7 +19,8 @@ const Menu = () => {
 
   return (
     <div className="menu-container">
-      <img src="logo.png" alt="TradeVista Logo" style={{ width: "50px" }} />
+      <img src="logo.png" alt="Zerodha Logo" style={{  height: "70px",
+    width: "auto", }} />
       <div className="menus">
         <ul>
           <li>

@@ -5,9 +5,9 @@ function Hero() {
     <div className="container">
       <div className="row p-5 mt-5 mb-5">
         <h1 className="fs-2 text-center">
-          We pioneered the discount broking model in India
+          Building the future of stock market simulation
           <br />
-          Now, we are breaking ground with our technology.
+          through technology, learning, and innovation.
         </h1>
       </div>
 
@@ -15,40 +15,44 @@ function Hero() {
         className="row p-5 mt-5 border-top text-muted"
         style={{ lineHeight: "1.8", fontSize: "1.2em" }}
       >
-        <div className="col-6 p-5">
+        <div className="col-lg-6 p-4">
           <p>
-            We kick-started operations on the 15th of August, 2010 with the goal
-            of breaking all barriers that traders and investors face in India in
-            terms of cost, support, and technology. We named the company
-            Zerodha, a combination of Zero and "Rodha", the Sanskrit word for
-            barrier.
+            TradeVista is a modern stock market simulation and portfolio
+            management platform designed to help users explore investing,
+            understand market trends, and manage virtual portfolios through an
+            intuitive trading experience.
           </p>
+
           <p>
-            Today, our disruptive pricing models and in-house technology have
-            made us the biggest stock broker in India.
+            Built using React, Node.js, Express, and MongoDB, TradeVista
+            combines a responsive user interface with a secure backend to
+            deliver a seamless full-stack trading platform.
           </p>
+
           <p>
-            Over 1+ Crore clients place millions of orders every day through our
-            powerful ecosystem of investment platforms, contributing over 15% of
-            all Indian retail trading volumes.
+            The project focuses on providing an engaging learning experience
+            while demonstrating modern web development practices, scalable
+            architecture, and data-driven financial visualizations.
           </p>
         </div>
-        <div className="col-6 p-5">
+
+        <div className="col-lg-6 p-4">
           <p>
-            In addition, we run a number of popular open online educational and
-            community initiatives to empower retail traders and investors.
+            TradeVista continues to evolve with features such as personalized
+            portfolios, secure authentication, interactive dashboards, and
+            portfolio analytics.
           </p>
+
           <p>
-            <a href="/" style={{ textDecoration: "none" }}>
-              Rainmatter
-            </a>
-            , our fintech fund and incubator, has invested in several fintech
-            startups with the goal of growing the Indian capital markets.
+            The next phase of the platform introduces real-time market data,
+            AI-powered investment insights, advanced watchlists, and enhanced
+            portfolio tracking to create a more realistic trading experience.
           </p>
+
           <p>
-            And yet, we are always up to something new every day. Catch up on
-            the latest updates on our blog or see what the media is saying about
-            us.
+            Whether you're learning about the stock market or exploring
+            full-stack application development, TradeVista is built to bridge
+            technology with finance in a simple and interactive way.
           </p>
         </div>
       </div>

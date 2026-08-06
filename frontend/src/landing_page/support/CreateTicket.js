@@ -17,8 +17,8 @@ function CreateTicket() {
           <p><a href="#" className="text-decoration-none">Offline Account Opening</a></p>
           <p><a href="#" className="text-decoration-none">Company, Partnership and HUF Account Opening</a></p>
           <p><a href="#" className="text-decoration-none">NRI Account Opening</a></p>
-          <p><a href="#" className="text-decoration-none">Charges at Zerodha</a></p>
-          <p><a href="#" className="text-decoration-none">Zerodha IDFC FIRST Bank 3-in-1 Account</a></p>
+          <p><a href="#" className="text-decoration-none">Charges at TradeVista</a></p>
+          <p><a href="#" className="text-decoration-none">TradeVista IDFC FIRST Bank 3-in-1 Account</a></p>
           <p><a href="#" className="text-decoration-none">Getting Started</a></p>
         </div>
 
@@ -26,7 +26,7 @@ function CreateTicket() {
         <div className="col-md-4">
           <h4 className="mb-4">
             <i className="fa-solid fa-user me-2"></i>
-            Your Zerodha Account
+            Your TradeVista Account
           </h4>
 
           <p><a href="#" className="text-decoration-none">Login Credentials</a></p>
@@ -40,15 +40,15 @@ function CreateTicket() {
         <div className="col-md-4">
           <h4 className="mb-4">
             <i className="fa-solid fa-chart-column me-2"></i>
-            Your Zerodha Account
+            Your TradeVista Account
           </h4>
 
           <p><a href="#" className="text-decoration-none">Margin/Leverage, Product and Order Types</a></p>
-          <p><a href="#" className="text-decoration-none">Kite Web and Mobile</a></p>
+          <p><a href="#" className="text-decoration-none">TradeVista Web and Mobile</a></p>
           <p><a href="#" className="text-decoration-none">Trading FAQs</a></p>
           <p><a href="#" className="text-decoration-none">Corporate Actions</a></p>
           <p><a href="#" className="text-decoration-none">Sentinel</a></p>
-          <p><a href="#" className="text-decoration-none">Kite API</a></p>
+          <p><a href="#" className="text-decoration-none">TradeVista API</a></p>
           <p><a href="#" className="text-decoration-none">Pi and other platforms</a></p>
           <p><a href="#" className="text-decoration-none">Stockreports+</a></p>
           <p><a href="#" className="text-decoration-none">GTT</a></p>
@@ -72,7 +72,7 @@ function CreateTicket() {
   <div className="col-md-4">
     <h4 className="mb-4">
       <i className="fa-solid fa-chart-line me-2"></i>
-      Console
+      TradeVista Analytics
     </h4>
 
     <p><a href="#" className="text-decoration-none">Reports</a></p>
@@ -87,16 +87,16 @@ function CreateTicket() {
   <div className="col-md-4">
     <h4 className="mb-4">
       <i className="fa-solid fa-coins me-2"></i>
-      Coin
+      VistaInvest
     </h4>
 
     <p><a href="#" className="text-decoration-none">Understanding Mutual Funds</a></p>
-    <p><a href="#" className="text-decoration-none">About Coin</a></p>
-    <p><a href="#" className="text-decoration-none">Buying and Selling through Coin</a></p>
+    <p><a href="#" className="text-decoration-none">About VistaInvest</a></p>
+    <p><a href="#" className="text-decoration-none">Buying and Selling through VistaInvest</a></p>
     <p><a href="#" className="text-decoration-none">Starting an SIP</a></p>
     <p><a href="#" className="text-decoration-none">Managing your Portfolio</a></p>
-    <p><a href="#" className="text-decoration-none">Coin App</a></p>
-    <p><a href="#" className="text-decoration-none">Moving to Coin</a></p>
+    <p><a href="#" className="text-decoration-none">VistaInvest App</a></p>
+    <p><a href="#" className="text-decoration-none">Moving to VistaInvest</a></p>
     <p><a href="#" className="text-decoration-none">Government Securities</a></p>
   </div>
 </div>
