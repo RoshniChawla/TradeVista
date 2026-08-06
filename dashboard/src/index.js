@@ -30,7 +30,8 @@ const token = localStorage.getItem("token");
 
 // STEP 4: If still no token, go to login
 if (!token) {
-  window.location.href = "http://localhost:3000/login";
+  //window.location.href = "http://localhost:3000/login";
+  window.location.href = "https://trade-vista-jet.vercel.app/login";
 }
 
 root.render(
