@@ -31,8 +31,8 @@ function Team() {
           </p>
           <p>Playing basketball is his zen.</p>
           <p >
-            Connect on <a href=""  className="text-decoration-none">Homepage</a> / <a href=""  className="text-decoration-none">TradingQnA</a> /{" "}
-            <a href=""  className="text-decoration-none">Twitter</a>
+            Connect on <a href="/"  className="text-decoration-none">Homepage</a> / <a href="/"  className="text-decoration-none">TradingQnA</a> /{" "}
+            <a href="/"  className="text-decoration-none">Twitter</a>
           </p>
         </div>
       </div>
