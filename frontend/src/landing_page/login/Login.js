@@ -30,8 +30,10 @@ const Login = () => {
 
       // We'll improve this later
       //window.location.href = "http://localhost:3001";
-      //window.location.href = `http://localhost:3001?token=${response.data.token}`;
-      window.location.href = `https://trade-vista-1qv9.vercel.app?token=${response.data.token}`;
+      window.location.href = `http://localhost:3001?token=${response.data.token}`;
+      //window.location.href = `https://trade-vista-1qv9.vercel.app?token=${response.data.token}`;
+      //window.location.href = `${process.env.REACT_APP_DASHBOARD_URL}?token=${response.data.token}`;
+      
     } catch (error) {
       alert(
         error.response?.data?.message || "Login Failed"
