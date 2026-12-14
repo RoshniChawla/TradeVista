@@ -1,0 +1,61 @@
+
+{
+  "symbol": "RELIANCE",
+  "name": "Reliance Industries",
+  "cap_segment": "large",
+  "sector": "Energy",
+  "price": {
+    "live": 1450.0,
+    "day_open": 1430.0,
+    "day_high": 1465.0,
+    "day_low": 1425.0,
+    "prev_close": 1435.0,
+    "day_change_pct": 1.05,
+    "volume": 1200000
+  },
+  "range_52w": {
+    "high": 1600.0,
+    "low": 1100.0,
+    "pct_from_high": -9.38,
+    "position_pct": 70.0
+  },
+  "technicals": {
+    "rvol": 1.4,
+    "price_vs_sma_pct": 2.2,
+    "window_return_pct": 3.1,
+    "swing_high": 1465.0,
+    "swing_low": 1380.0,
+    "day_range_position_pct": 80.0,
+    "trend": "up"
+  },
+  "analyst": {
+    "consensus": "buy",
+    "num_analysts": 20,
+    "buy_pct": 75,
+    "hold_pct": 20,
+    "sell_pct": 5,
+    "target_mean": 1550.0,
+    "target_low": 1400.0,
+    "target_high": 1700.0,
+    "upside_pct": 6.9
+  },
+  "news": {
+    "total": 3,
+    "positive": 2,
+    "negative": 0,
+    "neutral": 1,
+    "recent": [
+      {
+        "headline": "Illustrative positive business update",
+        "sentiment": "positive"
+      }
+    ]
+  },
+  "data_gaps": [],
+  "demo_verdict": {
+    "verdict": "WATCH",
+    "confidence": 6,
+    "rationale": "Illustrative demo evidence is promising but requires stronger confirmation.",
+    "key_catalyst": "Positive trend and analyst outlook"
+  }
+}

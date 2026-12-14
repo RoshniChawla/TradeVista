@@ -1,0 +1,35 @@
+
+{
+  "symbols": [
+    {
+      "symbol": "INFY",
+      "name": "Infosys",
+      "cap_segment": "large-cap",
+      "sector": "IT"
+    },
+    {
+      "symbol": "RELIANCE",
+      "name": "Reliance Industries",
+      "cap_segment": "large-cap",
+      "sector": "Energy and Retail"
+    },
+    {
+      "symbol": "TCS",
+      "name": "Tata Consultancy Services",
+      "cap_segment": "large-cap",
+      "sector": "IT"
+    },
+    {
+      "symbol": "HDFCBANK",
+      "name": "HDFC Bank",
+      "cap_segment": "large-cap",
+      "sector": "Banking"
+    },
+    {
+      "symbol": "ICICIBANK",
+      "name": "ICICI Bank",
+      "cap_segment": "large-cap",
+      "sector": "Banking"
+    }
+  ]
+}

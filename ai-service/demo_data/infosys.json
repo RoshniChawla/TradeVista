@@ -1,0 +1,61 @@
+
+{
+  "symbol": "INFY",
+  "name": "Infosys",
+  "cap_segment": "large",
+  "sector": "IT",
+  "price": {
+    "live": 1500.0,
+    "day_open": 1480.0,
+    "day_high": 1520.0,
+    "day_low": 1475.0,
+    "prev_close": 1485.0,
+    "day_change_pct": 1.01,
+    "volume": 950000
+  },
+  "range_52w": {
+    "high": 1600.0,
+    "low": 1200.0,
+    "pct_from_high": -6.25,
+    "position_pct": 75.0
+  },
+  "technicals": {
+    "rvol": 1.8,
+    "price_vs_sma_pct": 3.0,
+    "window_return_pct": 4.5,
+    "swing_high": 1520.0,
+    "swing_low": 1450.0,
+    "day_range_position_pct": 90.0,
+    "trend": "up"
+  },
+  "analyst": {
+    "consensus": "buy",
+    "num_analysts": 25,
+    "buy_pct": 84,
+    "hold_pct": 12,
+    "sell_pct": 4,
+    "target_mean": 1620.0,
+    "target_low": 1450.0,
+    "target_high": 1750.0,
+    "upside_pct": 8.0
+  },
+  "news": {
+    "total": 4,
+    "positive": 2,
+    "negative": 1,
+    "neutral": 1,
+    "recent": [
+      {
+        "headline": "Illustrative technology sector update",
+        "sentiment": "positive"
+      }
+    ]
+  },
+  "data_gaps": [],
+  "demo_verdict": {
+    "verdict": "BUY",
+    "confidence": 7,
+    "rationale": "Illustrative demo case has supportive momentum and analyst sentiment.",
+    "key_catalyst": "Positive trend and analyst outlook"
+  }
+}

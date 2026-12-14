@@ -1,0 +1,843 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeVista AI | Stock Research</title>
+
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --text: #172033;
+      --muted: #748096;
+      --border: #e5eaf1;
+      --primary: #4f46e5;
+      --primary-light: #eef2ff;
+      --green: #16865b;
+      --green-bg: #e9f8f0;
+      --red: #c43d4b;
+      --red-bg: #fff0f1;
+      --amber: #a66b0b;
+      --amber-bg: #fff7e5;
+      --shadow: 0 3px 14px rgba(30, 45, 75, 0.035);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      font-size: 14px;
+    }
+
+    button, select { font: inherit; }
+
+    .container {
+      width: min(1440px, 100%);
+      margin: auto;
+      padding: 28px 32px 40px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 30px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 45px;
+      height: 45px;
+      display: grid;
+      place-items: center;
+      border-radius: 13px;
+      color: white;
+      background: linear-gradient(135deg, #635bff, #4338ca);
+      font-size: 23px;
+      font-weight: 800;
+    }
+
+    h1 { font-size: 22px; margin: 0 0 5px; letter-spacing: -.5px; }
+    .subtitle, .muted { color: var(--muted); }
+    .subtitle { font-size: 13px; }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .local-badge {
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: white;
+      color: #536178;
+      font-size: 12px;
+    }
+
+    .section { margin-top: 27px; }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 15px;
+    }
+
+    h2 { font-size: 16px; margin: 0; letter-spacing: -.2px; }
+    .section-note { font-size: 12px; color: var(--muted); }
+
+    .control-panel {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 19px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .control-copy strong { display: block; margin-bottom: 5px; }
+    .control-copy span { font-size: 12px; color: var(--muted); }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    select {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 13px;
+      color: var(--text);
+      outline-color: var(--primary);
+    }
+
+    .primary-button {
+      border: 0;
+      border-radius: 9px;
+      padding: 12px 19px;
+      background: var(--primary);
+      color: white;
+      font-weight: 650;
+      cursor: pointer;
+      transition: opacity .2s, transform .2s;
+    }
+
+    .primary-button:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .primary-button:disabled { opacity: .6; cursor: not-allowed; }
+
+    .alert {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .alert.show { display: block; }
+    .alert.error { color: var(--red); background: var(--red-bg); }
+    .alert.info { color: #3d4a82; background: var(--primary-light); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 15px;
+    }
+
+    .kpi, .agent-card, .verdict-panel, .info-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi { padding: 19px; min-width: 0; }
+    .kpi-label { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+    .kpi-value { font-size: 27px; font-weight: 750; letter-spacing: -.7px; }
+    .kpi-foot { font-size: 11px; color: var(--muted); margin-top: 8px; }
+    .kpi-value.top-pick { font-size: 19px; overflow-wrap: anywhere; }
+
+    .agent-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 15px;
+    }
+
+    .agent-card {
+      padding: 17px;
+      min-width: 0;
+      transition: border-color .2s;
+    }
+
+    .agent-top { display: flex; align-items: flex-start; gap: 11px; }
+    .agent-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: #f0f2ff;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .agent-name { font-weight: 700; margin: 2px 0 5px; }
+    .agent-role { color: var(--muted); font-size: 12px; line-height: 1.5; min-height: 36px; }
+    .status-line { display: flex; align-items: center; gap: 7px; margin: 16px 0; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #a7b0bf; }
+    .status-text { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+
+    .status-working .status-dot {
+      background: #e9a23b;
+      animation: pulse 1s infinite;
+    }
+
+    .status-done .status-dot { background: var(--green); }
+    .status-working { border-color: #edca8e; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .3; }
+    }
+
+    .agent-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 13px;
+      border-top: 1px solid var(--border);
+    }
+
+    .stat-label { font-size: 10px; color: var(--muted); margin-bottom: 5px; }
+    .stat-value { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+
+    .verdict-panel { overflow: hidden; }
+    .verdict-toolbar {
+      padding: 17px 19px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 790px; }
+    th {
+      text-align: left;
+      background: #fafbfe;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 13px 17px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 16px 17px;
+      border-bottom: 1px solid #edf0f5;
+      vertical-align: middle;
+      font-size: 12px;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+    .stock-symbol { font-weight: 750; font-size: 13px; }
+    .stock-name { color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-weight: 750;
+      font-size: 10px;
+      letter-spacing: .3px;
+    }
+
+    .badge-buy { background: var(--green-bg); color: var(--green); }
+    .badge-watch { background: var(--amber-bg); color: var(--amber); }
+    .badge-avoid { background: var(--red-bg); color: var(--red); }
+    .confidence { font-weight: 750; }
+    .rationale { max-width: 350px; line-height: 1.55; }
+    .price { font-weight: 650; white-space: nowrap; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+
+    .empty-state {
+      padding: 42px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .empty-icon { font-size: 27px; margin-bottom: 10px; }
+    .empty-state strong { display: block; color: var(--text); margin-bottom: 7px; }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    .info-panel { padding: 19px; }
+    .info-panel h2 { margin-bottom: 13px; }
+    .info-panel p { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 0; }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 25px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    @media (max-width: 1050px) {
+      .agent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 650px) {
+      .container { padding: 20px 14px 28px; }
+      header { margin-bottom: 22px; }
+      .agent-grid { grid-template-columns: 1fr; }
+      .kpi-grid { gap: 9px; }
+      .kpi { padding: 14px; }
+      .kpi-value { font-size: 23px; }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .control-panel { padding: 15px; }
+      .controls { width: 100%; }
+      .controls select, .controls button { flex: 1; }
+    }
+
+    
+.analysis-details {
+  padding: 10px 4px;
+}
+
+.analysis-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 8px 0;
+}
+
+.analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.analysis-card {
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.analysis-card strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.analysis-card ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.analysis-card li {
+  margin-bottom: 5px;
+}
+
+@media (max-width: 700px) {
+  .analysis-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">T</div>
+        <div>
+          <h1 id="brandName">TradeVista AI</h1>
+          <div class="subtitle">Indian stock research · Multi-agent analysis</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="local-badge">● Local AI service</span>
+        <span class="local-badge" id="headerStatus">Agents offline</span>
+      </div>
+    </header>
+
+    <section class="control-panel">
+      <div class="control-copy">
+        <strong>Multi-agent research engine</strong>
+        <span id="runDescription">Choose a data mode and start an analysis run.</span>
+      </div>
+      <div class="controls">
+        <select id="modeSelect" aria-label="Data mode">
+          <option value="demo">Demo · Offline data</option>
+          <option value="live">Live · Market data</option>
+        </select>
+        <button id="startButton" class="primary-button">▶ Start Agents</button>
+      </div>
+    </section>
+
+    <div id="alertBox" class="alert" role="status"></div>
+
+    <section class="section">
+      <div class="section-heading">
+        <h2>Research overview</h2>
+        <span class="section-note">Updated <span id="lastUpdated">—</span></span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Universe scanned</div>
+          <div class="kpi-value" id="universeKpi">0</div>
+          <div class="kpi-foot">Evidence bundles loaded</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">In debate</div>
+          <div class="kpi-value" id="debateKpi">0</div>
+          <div class="kpi-foot">Shortlisted stocks</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">BUY verdicts</div>
+          <div class="kpi-value" id="buyKpi">0</div>
+          <div class="kpi-foot">Research classifications</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Top pick</div>
+          <div class="kpi-value top-pick" id="topPickKpi">—</div>
+          <div class="kpi-foot">Highest-confidence BUY</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <h2>Agents on duty <span class="muted" id="agentCount"></span></h2>
+        <span class="section-note">Pipeline status</span>
+      </div>
+      <div class="agent-grid" id="agentGrid"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <h2>Latest verdicts</h2>
+        <span class="section-note" id="verdictCount">0 stocks analyzed</span>
+      </div>
+      <div class="verdict-panel">
+        <div class="verdict-toolbar">
+          <strong>Stock research feed</strong>
+          <span class="section-note" id="engineLabel">Engine: not started</span>
+        </div>
+        <div id="verdictContent">
+          <div class="empty-state">
+            <div class="empty-icon">⌕</div>
+            <strong>No research results yet</strong>
+            Start a demo run to inspect the evidence and verdict feed.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="bottom-grid">
+      <section class="info-panel">
+        <h2>How decisions are produced</h2>
+        <p>
+          The workflow screens stocks, evaluates available technical and analyst
+          evidence, reviews news, compares bullish and bearish arguments, and
+          prepares a verdict. Unsupported or missing data must not be invented.
+          The deterministic scoring engine and LLM debate will be connected in
+          subsequent implementation stages.
+        </p>
+      </section>
+      <section class="info-panel">
+        <h2>Data and risk disclosure</h2>
+        <p id="dataDisclosure">
+          Demo mode uses synthetic evidence for development and UI testing.
+          These prices and verdicts are not live market data, financial advice,
+          or a recommendation to trade. No orders are placed.
+        </p>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <span id="footerBrand">TradeVista AI · Analysis only · No orders placed</span>
+      <span id="footerData">Built from 0 stocks · Data time unavailable · Engine: not started</span>
+    </footer>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const agentDefinitions = [
+      { id: "scout", name: "Scout", icon: "⌕", role: "Screens the stock universe for movers", stats: ["Scanned", "Shortlisted"] },
+      { id: "technician", name: "Technician", icon: "⌁", role: "Reads price action, RVOL and trend", stats: ["Analyzed", "Avg RVOL"] },
+      { id: "fundamentalist", name: "Fundamentalist", icon: "◈", role: "Weighs valuation and analyst targets", stats: ["Covered", "Avg upside"] },
+      { id: "newsdesk", name: "Newsdesk", icon: "▤", role: "Pulls news and scores sentiment", stats: ["Headlines", "Net tone"] },
+      { id: "bull", name: "Bull", icon: "↗", role: "Builds the bullish case", stats: ["Cases", "Avg score"] },
+      { id: "bear", name: "Bear", icon: "↘", role: "Challenges the bullish case", stats: ["Cases", "Avg score"] },
+      { id: "judge", name: "Judge", icon: "⚖", role: "Weighs the debate and issues verdicts", stats: ["Verdicts", "Buy"] },
+      { id: "messenger", name: "Messenger", icon: "➤", role: "Delivers qualifying Telegram alerts", stats: ["Sent", "Engine"] }
+    ];
+
+    const agentGrid = $("agentGrid");
+    const startButton = $("startButton");
+    let lastError = null;
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#39;"
+      })[ch]);
+    }
+
+    function number(value, digits = 1) {
+      if (value === null || value === undefined || value === "") return "N/A";
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed.toLocaleString(undefined, {
+        maximumFractionDigits: digits
+      }) : "N/A";
+    }
+
+    function money(value) {
+      if (value === null || value === undefined || value === "") return "N/A";
+      const parsed = Number(value);
+      return Number.isFinite(parsed)
+        ? "₹" + parsed.toLocaleString("en-IN", { maximumFractionDigits: 2 })
+        : "N/A";
+    }
+
+    function showAlert(message, type = "info") {
+      const box = $("alertBox");
+      box.textContent = message;
+      box.className = "alert show " + type;
+    }
+
+    function clearAlert() {
+      $("alertBox").className = "alert";
+      $("alertBox").textContent = "";
+    }
+
+    function createAgentCards() {
+      $("agentCount").textContent = `(${agentDefinitions.length})`;
+
+      agentGrid.innerHTML = agentDefinitions.map(agent => `
+        <article class="agent-card" id="agent-${agent.id}">
+          <div class="agent-top">
+            <div class="agent-icon" aria-hidden="true">${agent.icon}</div>
+            <div>
+              <div class="agent-name">${escapeHtml(agent.name)}</div>
+              <div class="agent-role">${escapeHtml(agent.role)}</div>
+            </div>
+          </div>
+          <div class="status-line">
+            <span class="status-dot"></span>
+            <span class="status-text" id="status-${agent.id}">Offline</span>
+          </div>
+          <div class="agent-stats">
+            <div>
+              <div class="stat-label">${escapeHtml(agent.stats[0])}</div>
+              <div class="stat-value" id="stat1-${agent.id}">—</div>
+            </div>
+            <div>
+              <div class="stat-label">${escapeHtml(agent.stats[1])}</div>
+              <div class="stat-value" id="stat2-${agent.id}">—</div>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function renderAgents(agents = {}) {
+      agentDefinitions.forEach(def => {
+        const agent = agents[def.id] || {};
+        const status = agent.status || "offline";
+        const card = $("agent-" + def.id);
+
+        card.classList.remove("status-working", "status-done");
+        if (status === "working") card.classList.add("status-working");
+        if (status === "done") card.classList.add("status-done");
+
+        $("status-" + def.id).textContent = status;
+        const stats = agent.stats || {};
+        $("stat1-" + def.id).textContent = number(stats[def.stats[0]]);
+        $("stat2-" + def.id).textContent =
+          stats[def.stats[1]] === undefined ? "—" : String(stats[def.stats[1]]);
+        card.title = agent.message || "";
+      });
+    }
+
+    
+function renderVerdicts(verdicts = []) {
+const openAnalyses = new Set(
+  [...document.querySelectorAll(".analysis-details[open]")].map(
+    details => details.querySelector("summary")?.textContent
+  )
+);
+  $("verdictCount").textContent =
+    `${verdicts.length} stock${verdicts.length === 1 ? "" : "s"} analyzed`;
+
+  if (!verdicts.length) {
+    $("verdictContent").innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">⌕</div>
+        <strong>No research results yet</strong>
+        Start a demo run to inspect the evidence and verdict feed.
+      </div>`;
+    return;
+  }
+
+  $("verdictContent").innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>STOCK</th>
+            <th>VERDICT</th>
+            <th>CONFIDENCE</th>
+            <th>JUDGE'S REASONING</th>
+            <th>PRICE</th>
+            <th>DAY CHANGE</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${verdicts.map((item, index) => {
+            const verdict = ["BUY", "WATCH", "AVOID"].includes(item.verdict)
+              ? item.verdict : "WATCH";
+            const badgeClass = verdict === "BUY" ? "badge-buy"
+              : verdict === "AVOID" ? "badge-avoid" : "badge-watch";
+            const price = item.price || {};
+            const change = price.day_change_pct;
+            const changeClass = Number(change) > 0 ? "positive"
+              : Number(change) < 0 ? "negative" : "";
+            const scores = item.scores || {};
+            const bull = scores.Bull || {};
+            const bear = scores.Bear || {};
+            const technician = scores.Technician || {};
+            const fundamentalist = scores.Fundamentalist || {};
+            const newsdesk = scores.Newsdesk || {};
+            const debateSource = item.llm_used
+              ? "Gemini AI"
+              : "Rule-based fallback";
+
+            const reasonsList = (reasons) =>
+              Array.isArray(reasons) && reasons.length
+                ? reasons.map(reason =>
+                    `<li>${escapeHtml(reason)}</li>`
+                  ).join("")
+                : "<li>No specific reasons available.</li>";
+
+            const scoreValue = value =>
+              value == null ? "N/A" : `${number(value, 0)}/100`;
+
+            return `
+              <tr>
+                <td>
+                  <div class="stock-symbol">${escapeHtml(item.symbol)}</div>
+                  <div class="stock-name">${escapeHtml(item.name)}</div>
+                </td>
+                <td><span class="badge ${badgeClass}">${verdict}</span></td>
+                <td><span class="confidence">${number(item.confidence, 0)}/10</span></td>
+                <td>
+                  <div class="rationale">${escapeHtml(item.rationale || "Data unavailable")}</div>
+                  <div class="stock-name">Catalyst: ${escapeHtml(item.key_catalyst || "Data unavailable")}</div>
+                </td>
+                <td class="price">${money(price.live)}</td>
+                <td class="${changeClass}">${change == null ? "N/A" : `${number(change, 2)}%`}</td>
+              </tr>
+              <tr>
+                <td colspan="6">
+                  <details class="analysis-details" ${openAnalyses.has(`View agent analysis for ${item.symbol}`) ? "open" : ""}>
+                    <summary>View agent analysis for ${escapeHtml(item.symbol)}</summary>
+                    <div class="analysis-grid">
+                      <div class="analysis-card">
+                        <strong>Bull case · ${scoreValue(bull.score)} · ${debateSource}</strong>
+                        <ul>${reasonsList(bull.reasons)}</ul>
+                      </div>
+                      <div class="analysis-card">
+                        <strong>Bear case · ${scoreValue(bear.score)} · ${debateSource}</strong>
+                        <ul>${reasonsList(bear.reasons)}</ul>
+                      </div>
+                      <div class="analysis-card">
+                        <strong>Technician · ${scoreValue(technician.score)} · Rule-based</strong>
+                        <ul>${reasonsList(technician.reasons)}</ul>
+                      </div>
+                      <div class="analysis-card">
+                        <strong>Fundamentalist · ${scoreValue(fundamentalist.score)} · Rule-based</strong>
+                        <ul>${reasonsList(fundamentalist.reasons)}</ul>
+                      </div>
+                      <div class="analysis-card">
+                        <strong>Newsdesk · ${scoreValue(newsdesk.score)} · Rule-based</strong>
+                        <ul>${reasonsList(newsdesk.reasons)}</ul>
+                      </div>
+                    </div>
+                    <p class="stock-name">
+  Bull, Bear and Judge use ${escapeHtml(debateSource)}.
+  Technician, Fundamentalist and Newsdesk use rule-based analysis
+  of the selected evidence bundle.
+  Demo figures are synthetic, not live market data.
+</p>
+                  </details>
+                </td>
+              </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+
+    function renderStatus(data) {
+            // Update data disclosure according to the active mode.
+      const activeMode = data.mode || $("modeSelect").value;
+
+      if (activeMode === "live") {
+        $("dataDisclosure").textContent =
+          "Live mode uses the latest available daily market data from Yahoo Finance and company news from Google News RSS. News sentiment is keyword-based and analysis is rule-based. Data may be delayed or unavailable. This is not financial advice or a recommendation to trade. No orders are placed.";
+      } else {
+        $("dataDisclosure").textContent =
+          "Demo mode uses synthetic evidence for development and UI testing. These prices and verdicts are not live market data, financial advice, or a recommendation to trade. No orders are placed.";
+      }
+      const kpis = data.kpis || {};
+      $("universeKpi").textContent = number(kpis.universe, 0);
+      $("debateKpi").textContent = number(kpis.in_debate, 0);
+      $("buyKpi").textContent = number(kpis.buy_signals, 0);
+
+      const top = kpis.top_pick;
+      $("topPickKpi").textContent = top
+        ? `${top.symbol} · ${top.confidence}/10` : "—";
+
+      renderAgents(data.agents || {});
+      renderVerdicts(data.verdicts || []);
+
+      $("headerStatus").textContent = data.running
+        ? "Agents working" : data.phase === "completed"
+          ? "Run completed" : data.phase === "error"
+            ? "Run error" : "Agents offline";
+
+      $("lastUpdated").textContent = data.last_updated || "—";
+      $("engineLabel").textContent = "Engine: " + (data.engine || "not started");
+
+      $("footerData").textContent =
+        `Built from ${number(kpis.universe, 0)} stocks · Data time ${data.last_updated || "unavailable"} · Engine: ${data.engine || "not started"}`;
+
+      startButton.disabled = Boolean(data.running);
+      startButton.textContent = data.running ? "⏳ Agents Running…" : "▶ Start Agents";
+
+      if (data.phase === "completed") {
+        $("runDescription").textContent =
+          "Run completed. Review the verdicts and evidence.";
+      } else if (data.running) {
+        $("runDescription").textContent =
+          "Agents are processing the selected dataset.";
+      } else if (data.phase === "error" && data.error !== lastError) {
+        lastError = data.error;
+        showAlert(data.error || "The agent run failed.", "error");
+      }
+    }
+
+    async function pollStatus() {
+      try {
+        const response = await fetch("/status", { cache: "no-store" });
+        if (!response.ok) throw new Error("Status endpoint returned HTTP " + response.status);
+        const data = await response.json();
+        renderStatus(data);
+      } catch (error) {
+        showAlert("Cannot reach the Flask service. Make sure app.py is running. " + error.message, "error");
+      }
+    }
+
+    async function loadConfig() {
+      try {
+        const response = await fetch("/config", { cache: "no-store" });
+        if (!response.ok) throw new Error("Config request failed");
+        const config = await response.json();
+
+        $("brandName").textContent = config.brand || "TradeVista AI";
+        $("footerBrand").textContent =
+          `${config.brand || "TradeVista AI"} · Analysis only · No orders placed`;
+
+        
+      } catch (error) {
+        showAlert("Unable to load application configuration: " + error.message, "error");
+      }
+    }
+
+    startButton.addEventListener("click", async () => {
+      clearAlert();
+      lastError = null;
+
+      const mode = $("modeSelect").value;
+      
+
+      startButton.disabled = true;
+      startButton.textContent = "Starting…";
+      $("runDescription").textContent = "Submitting the analysis run…";
+
+      try {
+        const response = await fetch("/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || "Unable to start the agents.");
+        }
+
+        showAlert(
+    `${mode.toUpperCase()} run ${result.run_id} started.`,
+    "info"
+);
+        await pollStatus();
+      } catch (error) {
+        showAlert(error.message, "error");
+        startButton.disabled = false;
+        startButton.textContent = "▶ Start Agents";
+      }
+    });
+
+    createAgentCards();
+    loadConfig();
+    pollStatus();
+    setInterval(pollStatus, 500);
+  </script>
+</body>
+</html>
