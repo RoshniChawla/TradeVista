@@ -54,161 +54,205 @@ def evaluate(evidence):
     analyst = evidence.get("analyst") or {}
     news = evidence.get("news") or {}
 
+    
     # --------------------------------------------------
-    # 1. TECHNICIAN: price trend and momentum
+    # 1. TECHNICIAN: weighted technical indicators
     # --------------------------------------------------
-    tech_score = 50
     tech_reasons = []
+    weighted_scores = []
 
     trend = str(technicals.get("trend") or "").lower()
     rvol = _number(technicals.get("rvol"))
     sma = _number(technicals.get("price_vs_sma_pct"))
     momentum = _number(technicals.get("window_return_pct"))
     change = _number(price.get("day_change_pct"))
+
     ema = _number(technicals.get("ema"))
     rsi = _number(technicals.get("rsi"))
     macd = _number(technicals.get("macd"))
     macd_signal = _number(technicals.get("macd_signal"))
-    macd_histogram = _number(technicals.get("macd_histogram"))
     latest_price = _number(price.get("live"))
 
-    if trend == "up":
-        tech_score += 15
-        _add_reason(tech_reasons, "Price trend is upward.")
-    elif trend == "down":
-        tech_score -= 15
-        _add_reason(tech_reasons, "Price trend is downward.")
-    elif trend == "sideways":
-        _add_reason(tech_reasons, "Price trend is sideways.")
-    else:
-        _add_reason(tech_reasons, "Trend data unavailable.")
+    def add_indicator(score, weight):
+        weighted_scores.append((score, weight))
 
-    if rvol is not None:
-        if rvol >= 2:
-            tech_score += 12
-            _add_reason(tech_reasons, "Trading volume is significantly elevated.")
-        elif rvol >= 1.2:
-            tech_score += 6
-            _add_reason(tech_reasons, "Trading volume is above its reference level.")
-        elif rvol < 0.8:
-            tech_score -= 6
-            _add_reason(tech_reasons, "Trading volume is relatively weak.")
-    else:
-        _add_reason(tech_reasons, "Relative volume unavailable.")
+    # 1. Trend: SMA and EMA (30%).
+    trend_signals = []
 
     if sma is not None:
         if sma > 0:
-            tech_score += 10
-            _add_reason(tech_reasons, "Price is above its moving average.")
+            trend_signals.append(100)
+            _add_reason(tech_reasons, "Price is above its 20-period SMA.")
         elif sma < 0:
-            tech_score -= 10
-            _add_reason(tech_reasons, "Price is below its moving average.")
+            trend_signals.append(0)
+            _add_reason(tech_reasons, "Price is below its 20-period SMA.")
+        else:
+            trend_signals.append(50)
 
-    if momentum is not None:
-        if momentum > 0:
-            tech_score += 8
-            _add_reason(tech_reasons, "Recent price momentum is positive.")
-        elif momentum < 0:
-            tech_score -= 8
-            _add_reason(tech_reasons, "Recent price momentum is negative.")
-            
-            # Consider the latest daily price movement.
-    if change is not None:
-        if change >= 3:
-            tech_score += 5
-            _add_reason(
-                tech_reasons,
-                f"Strong positive daily movement ({change:.2f}%)."
-            )
-        elif change > 0:
-            tech_score += 2
-            _add_reason(
-                tech_reasons,
-                f"Daily price movement is positive ({change:.2f}%)."
-            )
-        elif change <= -3:
-            tech_score -= 8
-            _add_reason(
-                tech_reasons,
-                f"Significant daily price decline ({change:.2f}%)."
-            )
-        elif change < 0:
-            tech_score -= 4
-            _add_reason(
-                tech_reasons,
-                f"Daily price movement is negative ({change:.2f}%)."
-            )
-            
-        # RSI: momentum and overbought/oversold conditions.
-    if rsi is not None:
-        if 50 <= rsi <= 70:
-            tech_score += 6
-            _add_reason(tech_reasons, f"RSI indicates positive momentum ({rsi:.2f}).")
-        elif 70 < rsi <= 100:
-            tech_score -= 4
-            _add_reason(tech_reasons, f"RSI indicates potentially overbought conditions ({rsi:.2f}).")
-        elif 30 <= rsi < 50:
-            tech_score -= 4
-            _add_reason(tech_reasons, f"RSI indicates weaker momentum ({rsi:.2f}).")
-        elif rsi < 30:
-            tech_score += 3
-            _add_reason(tech_reasons, f"RSI indicates potentially oversold conditions ({rsi:.2f}).")
-
-    # EMA: compare latest price with the 20-period EMA.
     if latest_price is not None and ema is not None:
         if latest_price > ema:
-            tech_score += 6
-        _add_reason(
-            tech_reasons,
-            f"Price is above the 20-period EMA ({ema:.2f})."
-        )
-    elif latest_price < ema:
-        tech_score -= 6
-        _add_reason(
-            tech_reasons,
-            f"Price is below the 20-period EMA ({ema:.2f})."
-        )
-    else:
-        _add_reason(
-            tech_reasons,
-            "Price is equal to the 20-period EMA."
-        )
+            trend_signals.append(100)
+            _add_reason(
+                tech_reasons,
+                f"Price is above its 20-period EMA ({ema:.2f})."
+            )
+        elif latest_price < ema:
+            trend_signals.append(0)
+            _add_reason(
+                tech_reasons,
+                f"Price is below its 20-period EMA ({ema:.2f})."
+            )
+        else:
+            trend_signals.append(50)
 
-    # MACD: trend and momentum confirmation.
+    if trend_signals:
+        add_indicator(sum(trend_signals) / len(trend_signals), 30)
+
+    elif trend in ("up", "down", "sideways"):
+        trend_score = {
+            "up": 100,
+            "down": 0,
+            "sideways": 50
+        }[trend]
+        add_indicator(trend_score, 30)
+        _add_reason(tech_reasons, f"Price trend is {trend}.")
+
+    else:
+        _add_reason(tech_reasons, "Trend data unavailable.")
+
+    # 2. Momentum: RSI and MACD (30%).
+    momentum_signals = []
+
+    if rsi is not None:
+        if rsi < 30:
+            rsi_score = 40
+        elif rsi < 50:
+            rsi_score = 40 + (rsi - 30)
+        elif rsi < 70:
+            rsi_score = 60 + (rsi - 50)
+        else:
+            rsi_score = max(50, 80 - (rsi - 70) * 1.5)
+
+        if rsi >= 70:
+            _add_reason(
+                tech_reasons,
+                f"RSI indicates potentially overbought conditions ({rsi:.2f})."
+            )
+        elif rsi >= 50:
+            _add_reason(
+                tech_reasons,
+                f"RSI indicates positive momentum ({rsi:.2f})."
+            )
+        elif rsi >= 30:
+            _add_reason(
+                tech_reasons,
+                f"RSI indicates weaker momentum ({rsi:.2f})."
+            )
+        else:
+            _add_reason(
+                tech_reasons,
+                f"RSI indicates potentially oversold conditions ({rsi:.2f})."
+            )
+
+        momentum_signals.append(rsi_score)
+
     if macd is not None and macd_signal is not None:
         if macd > macd_signal:
-            tech_score += 6
-            _add_reason(tech_reasons, "MACD is above its signal line, indicating positive momentum.")
+            momentum_signals.append(100)
+            _add_reason(
+                tech_reasons,
+                "MACD is above its signal line."
+            )
         elif macd < macd_signal:
-            tech_score -= 6
-            _add_reason(tech_reasons, "MACD is below its signal line, indicating negative momentum.")
+            momentum_signals.append(0)
+            _add_reason(
+                tech_reasons,
+                "MACD is below its signal line."
+            )
+        else:
+            momentum_signals.append(50)
+            _add_reason(
+                tech_reasons,
+                "MACD is equal to its signal line."
+            )
 
-    if macd_histogram is not None:
-        if macd_histogram > 0:
-            _add_reason(tech_reasons, "MACD histogram is positive.")
-        elif macd_histogram < 0:
-            _add_reason(tech_reasons, "MACD histogram is negative.")
-            
+    if momentum_signals:
+        add_indicator(sum(momentum_signals) / len(momentum_signals), 30)
 
+    # 3. Relative volume (15%).
+    if rvol is not None:
+        if rvol >= 2:
+            volume_score = 100
+            _add_reason(tech_reasons, "Trading volume is significantly elevated.")
+        elif rvol >= 1.2:
+            volume_score = 75
+            _add_reason(tech_reasons, "Trading volume is above its reference level.")
+        elif rvol >= 0.8:
+            volume_score = 50
+            _add_reason(tech_reasons, "Trading volume is near its reference level.")
+        else:
+            volume_score = 25
+            _add_reason(tech_reasons, "Trading volume is relatively weak.")
+
+        add_indicator(volume_score, 15)
+    else:
+        _add_reason(tech_reasons, "Relative volume unavailable.")
+
+    # 4. Daily price movement (15%).
+    if change is not None:
+        daily_score = max(0, min(100, 50 + change * 10))
+        add_indicator(daily_score, 15)
+
+        if change >= 3:
+            _add_reason(tech_reasons, f"Strong positive daily movement ({change:.2f}%).")
+        elif change > 0:
+            _add_reason(tech_reasons, f"Daily movement is positive ({change:.2f}%).")
+        elif change <= -3:
+            _add_reason(tech_reasons, f"Significant daily price decline ({change:.2f}%).")
+        elif change < 0:
+            _add_reason(tech_reasons, f"Daily movement is negative ({change:.2f}%).")
+
+    # 5. Five-session return (10%).
+    if momentum is not None:
+        return_score = max(0, min(100, 50 + momentum * 5))
+        add_indicator(return_score, 10)
+
+        if momentum > 0:
+            _add_reason(tech_reasons, "Five-session price return is positive.")
+        elif momentum < 0:
+            _add_reason(tech_reasons, "Five-session price return is negative.")
+
+    # Normalize weights when some indicators are unavailable.
+    total_weight = sum(weight for _, weight in weighted_scores)
+
+    if total_weight > 0:
+        tech_score = round(
+            sum(score * weight for score, weight in weighted_scores)
+            / total_weight
+        )
+    else:
+        tech_score = 50
+        _add_reason(
+            tech_reasons,
+            "Insufficient technical data; using neutral score."
+        )
 
     tech_score = _clamp(tech_score)
 
+
+    
     # --------------------------------------------------
-    # 2. FUNDAMENTALIST: analyst sentiment and upside
+    # 2. FUNDAMENTALIST: valuation and financial health
     # --------------------------------------------------
     fund_score = 50
     fund_reasons = []
 
     upside = _number(analyst.get("upside_pct"))
-    buy_pct = _number(analyst.get("buy_pct"))
     sell_pct = _number(analyst.get("sell_pct"))
+    buy_pct = _number(analyst.get("buy_pct"))
     consensus = str(analyst.get("consensus") or "").lower()
-
-    # Get the number of analysts covering this stock.
     num_analysts = _number(analyst.get("num_analysts"))
-    
-    # Company valuation and financial health metrics.
-    
+
     valuation = analyst.get("valuation") or {}
 
     trailing_pe = _number(valuation.get("trailing_pe"))
@@ -218,80 +262,92 @@ def evaluate(evidence):
     profit_margin = _number(valuation.get("profit_margins"))
     debt_to_equity = _number(valuation.get("debt_to_equity"))
 
+    # Analyst coverage.
     if num_analysts is not None:
         _add_reason(
             fund_reasons,
             f"Analyst coverage: {int(num_analysts)} analysts."
         )
 
+    # 1. Analyst target upside.
     if upside is not None:
         if upside >= 15:
             fund_score += 20
-            _add_reason(fund_reasons, "Analyst target indicates substantial upside.")
+            _add_reason(
+                fund_reasons,
+                f"Analyst target indicates substantial upside ({upside:.1f}%)."
+            )
         elif upside >= 5:
             fund_score += 10
-            _add_reason(fund_reasons, "Analyst target indicates positive upside.")
+            _add_reason(
+                fund_reasons,
+                f"Analyst target indicates positive upside ({upside:.1f}%)."
+            )
         elif upside < 0:
             fund_score -= 15
-            _add_reason(fund_reasons, "Analyst target is below the current price.")
+            _add_reason(
+                fund_reasons,
+                f"Analyst target indicates downside ({upside:.1f}%)."
+            )
         else:
-            _add_reason(fund_reasons, "Analyst target upside is limited.")
+            _add_reason(
+                fund_reasons,
+                "Analyst target upside is limited."
+            )
     else:
-        _add_reason(fund_reasons, "Analyst target upside unavailable.")
+        _add_reason(
+            fund_reasons,
+            "Analyst target upside unavailable."
+        )
 
+    # 2. Analyst sentiment.
+    # Use buy percentage OR consensus, not both.
     if buy_pct is not None:
         if buy_pct >= 70:
-            fund_score += 15
-            _add_reason(fund_reasons, "Analyst recommendations are mostly positive.")
+            fund_score += 12
+            _add_reason(
+                fund_reasons,
+                f"Analyst recommendations are mostly positive ({buy_pct:.1f}% buy)."
+            )
         elif buy_pct >= 50:
-            fund_score += 7
+            fund_score += 6
+            _add_reason(
+                fund_reasons,
+                f"Analyst recommendations are moderately positive ({buy_pct:.1f}% buy)."
+            )
         elif buy_pct < 30:
+            fund_score -= 12
+            _add_reason(
+                fund_reasons,
+                f"Analyst buy recommendations are limited ({buy_pct:.1f}%)."
+            )
+        else:
+            _add_reason(
+                fund_reasons,
+                "Analyst recommendations show mixed sentiment."
+            )
+
+    else:
+        consensus = consensus.replace("_", "").replace(" ", "")
+
+        if consensus == "strongbuy":
+            fund_score += 12
+            _add_reason(fund_reasons, "Analyst consensus is strongly positive.")
+        elif consensus == "buy":
+            fund_score += 7
+            _add_reason(fund_reasons, "Analyst consensus is positive.")
+        elif consensus == "hold":
+            _add_reason(fund_reasons, "Analyst consensus is neutral.")
+        elif consensus in ("underperform", "sell"):
             fund_score -= 10
-            _add_reason(fund_reasons, "Analyst buy recommendations are limited.")
+            _add_reason(fund_reasons, "Analyst consensus indicates a negative outlook.")
+        elif consensus == "strongsell":
+            fund_score -= 12
+            _add_reason(fund_reasons, "Analyst consensus is strongly negative.")
+        else:
+            _add_reason(fund_reasons, "Analyst sentiment unavailable.")
 
-    if sell_pct is not None and sell_pct >= 40:
-        fund_score -= 12
-        _add_reason(fund_reasons, "A substantial share of analysts recommend selling.")
-
-    # Normalize Yahoo Finance analyst consensus.
-    consensus = consensus.replace("_", "").replace(" ", "")
-
-    if consensus == "strongbuy":
-        fund_score += 12
-        _add_reason(
-            fund_reasons,
-            "Analyst consensus is strongly positive."
-        )
-
-    elif consensus == "buy":
-        fund_score += 7
-        _add_reason(
-            fund_reasons,
-            "Analyst consensus is positive."
-        )
-
-    elif consensus == "hold":
-        _add_reason(
-            fund_reasons,
-            "Analyst consensus is neutral."
-        )
-
-    elif consensus in ("underperform", "sell"):
-        fund_score -= 10
-        _add_reason(
-            fund_reasons,
-            "Analyst consensus indicates a negative outlook."
-        )
-
-    elif consensus == "strongsell":
-        fund_score -= 15
-        _add_reason(
-            fund_reasons,
-            "Analyst consensus is strongly negative."
-        )
-
-    
-        # Return on Equity: profitability and capital efficiency.
+    # 3. Return on Equity.
     if roe is not None:
         if roe >= 0.20:
             fund_score += 8
@@ -303,7 +359,7 @@ def evaluate(evidence):
             fund_score -= 6
             _add_reason(fund_reasons, f"Weak return on equity ({roe:.1%}).")
 
-    # Profit margin: ability to generate profit from revenue.
+    # 4. Profit margin.
     if profit_margin is not None:
         if profit_margin >= 0.15:
             fund_score += 6
@@ -313,28 +369,85 @@ def evaluate(evidence):
             _add_reason(fund_reasons, f"Moderate profit margin ({profit_margin:.1%}).")
         elif profit_margin < 0:
             fund_score -= 8
-            _add_reason(fund_reasons, f"Company reports a negative profit margin ({profit_margin:.1%}).")
+            _add_reason(fund_reasons, f"Negative profit margin ({profit_margin:.1%}).")
 
-    # Debt-to-equity: financial leverage.
+    # 5. Debt-to-equity.
     if debt_to_equity is not None:
         if debt_to_equity <= 50:
             fund_score += 5
-            _add_reason(fund_reasons, f"Relatively low debt-to-equity ({debt_to_equity:.1f}).")
+            _add_reason(
+                fund_reasons,
+                f"Relatively low debt-to-equity ({debt_to_equity:.1f})."
+            )
         elif debt_to_equity >= 150:
             fund_score -= 7
-            _add_reason(fund_reasons, f"High debt-to-equity ({debt_to_equity:.1f}).")
+            _add_reason(
+                fund_reasons,
+                f"High debt-to-equity ({debt_to_equity:.1f})."
+            )
 
-    # Valuation: use forward P/E as an additional indicator.
-    if forward_pe is not None:
-        if 0 < forward_pe <= 20:
-            fund_score += 5
-            _add_reason(fund_reasons, f"Forward P/E indicates relatively moderate valuation ({forward_pe:.2f}).")
-        elif forward_pe > 40:
+    # 6. P/E valuation.
+    # Prefer forward P/E; use trailing P/E as fallback.
+    pe = forward_pe if forward_pe is not None else trailing_pe
+
+    if pe is not None:
+        if pe <= 0:
             fund_score -= 5
-            _add_reason(fund_reasons, f"Forward P/E indicates a relatively high valuation ({forward_pe:.2f}).")
-    
-    
+            _add_reason(
+                fund_reasons,
+                f"P/E is non-positive ({pe:.2f}); earnings valuation needs caution."
+            )
+        elif pe <= 15:
+            fund_score += 5
+            _add_reason(
+                fund_reasons,
+                f"P/E indicates relatively moderate valuation ({pe:.2f})."
+            )
+        elif pe <= 25:
+            fund_score += 2
+            _add_reason(
+                fund_reasons,
+                f"P/E indicates a moderate valuation ({pe:.2f})."
+            )
+        elif pe > 40:
+            fund_score -= 5
+            _add_reason(
+                fund_reasons,
+                f"P/E indicates a relatively high valuation ({pe:.2f})."
+            )
+        else:
+            _add_reason(
+                fund_reasons,
+                f"P/E valuation is in the intermediate range ({pe:.2f})."
+            )
+
+    # 7. Price-to-Book valuation.
+    if price_to_book is not None:
+        if price_to_book <= 0:
+            _add_reason(
+                fund_reasons,
+                f"P/B is non-positive ({price_to_book:.2f}); book-value interpretation needs caution."
+            )
+        elif price_to_book <= 3:
+            fund_score += 3
+            _add_reason(
+                fund_reasons,
+                f"P/B indicates a relatively moderate book valuation ({price_to_book:.2f})."
+            )
+        elif price_to_book > 8:
+            fund_score -= 3
+            _add_reason(
+                fund_reasons,
+                f"P/B indicates a relatively high book valuation ({price_to_book:.2f})."
+            )
+        else:
+            _add_reason(
+                fund_reasons,
+                f"P/B is in the intermediate range ({price_to_book:.2f})."
+            )
+
     fund_score = _clamp(fund_score)
+
 
    
     # --------------------------------------------------

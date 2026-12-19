@@ -4,9 +4,11 @@ import os
 import sqlite3
 import threading
 import time
-from datetime import datetime
+import hashlib
+import requests
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
-from turtle import mode
 from scoring import evaluate
 from llm import analyze_debate
 from data_sources import fetch_stock_data, fetch_company_news
@@ -17,6 +19,9 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 DB_PATH = BASE_DIR / "tradevista_ai.db"
+IST = ZoneInfo("Asia/Kolkata")
+DAILY_SUMMARY_HOUR = 18
+DAILY_SUMMARY_MINUTE = 0
 DASHBOARD_PATH = BASE_DIR / "dashboard.html"
 
 app = Flask(__name__, template_folder=str(BASE_DIR))
@@ -97,6 +102,36 @@ def init_db():
                 FOREIGN KEY(run_id) REFERENCES runs(id)
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS telegram_alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                alert_key TEXT NOT NULL UNIQUE,
+                symbol TEXT NOT NULL,
+                verdict TEXT NOT NULL,
+                confidence INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                message TEXT,
+                sent_at TEXT,
+                error TEXT
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS telegram_daily_summaries (
+                summary_date TEXT PRIMARY KEY,
+                status TEXT NOT NULL,
+                sent_at TEXT,
+                error TEXT
+            )
+        """)
+
+        # Recover unfinished runs from previous application sessions.
+        conn.execute("""
+            UPDATE runs
+            SET status = 'interrupted',
+                finished_at = ?
+            WHERE status IN ('running', 'queued')
+        """, (now_ist(),))
+
         conn.commit()
 
 
@@ -233,6 +268,220 @@ def load_live_evidence():
     return bundles
 
 
+def screen_stock_universe(bundles, shortlist_limit=4):
+    """
+    Rank available stocks using technical screening evidence.
+    Returns the highest-scoring candidates first.
+    """
+
+    def number(value):
+        try:
+            if value is None:
+                return None
+            result = float(value)
+            return result if result == result else None
+        except (TypeError, ValueError):
+            return None
+
+    def clamp(value):
+        return max(0, min(100, value))
+
+    ranked = []
+
+    for evidence in bundles:
+        price = evidence.get("price") or {}
+        technicals = evidence.get("technicals") or {}
+        range_52w = evidence.get("range_52w") or {}
+
+        signals = []
+        reasons = []
+
+        def add_signal(score, weight):
+            if score is not None:
+                signals.append((clamp(score), weight))
+
+        # 1. Trend: 30%.
+        sma_pct = number(technicals.get("price_vs_sma_pct"))
+        trend = str(technicals.get("trend") or "").lower()
+
+        if sma_pct is not None:
+            trend_score = clamp(50 + sma_pct * 8)
+            add_signal(trend_score, 30)
+
+            if sma_pct > 0:
+                reasons.append("Price is above its 20-period SMA.")
+            elif sma_pct < 0:
+                reasons.append("Price is below its 20-period SMA.")
+            else:
+                reasons.append("Price is near its 20-period SMA.")
+
+        elif trend in ("up", "down", "sideways"):
+            trend_score = {
+                "up": 80,
+                "down": 20,
+                "sideways": 50
+            }[trend]
+            add_signal(trend_score, 30)
+            reasons.append(f"Reported price trend is {trend}.")
+
+        # 2. Five-session momentum: 25%.
+        momentum = number(technicals.get("window_return_pct"))
+
+        if momentum is not None:
+            add_signal(50 + momentum * 5, 25)
+
+            if momentum > 0:
+                reasons.append("Five-session return is positive.")
+            elif momentum < 0:
+                reasons.append("Five-session return is negative.")
+
+        # 3. Relative volume: 20%.
+        rvol = number(technicals.get("rvol"))
+
+        if rvol is not None:
+            if rvol >= 2:
+                volume_score = 100
+            elif rvol >= 1.2:
+                volume_score = 75
+            elif rvol >= 0.8:
+                volume_score = 50
+            else:
+                volume_score = 25
+
+            add_signal(volume_score, 20)
+            reasons.append(f"Relative volume is {rvol:.2f}.")
+
+        # 4. Daily price movement: 15%.
+        daily_change = number(price.get("day_change_pct"))
+
+        if daily_change is not None:
+            add_signal(50 + daily_change * 8, 15)
+
+            if daily_change > 0:
+                reasons.append("Daily price movement is positive.")
+            elif daily_change < 0:
+                reasons.append("Daily price movement is negative.")
+
+        # 5. 52-week range position: 10%.
+        range_position = number(range_52w.get("position_pct"))
+
+        if range_position is not None:
+            add_signal(range_position, 10)
+            reasons.append(
+                f"52-week range position is {range_position:.1f}%."
+            )
+
+        total_weight = sum(weight for _, weight in signals)
+
+        if total_weight:
+            scout_score = round(
+                sum(score * weight for score, weight in signals)
+                / total_weight
+            )
+        else:
+            scout_score = 50
+            reasons.append("Insufficient screening data; neutral score used.")
+
+        candidate = dict(evidence)
+        candidate["scout_score"] = scout_score
+        candidate["scout_reasons"] = reasons
+
+        ranked.append(candidate)
+
+    ranked.sort(
+        key=lambda item: item["scout_score"],
+        reverse=True
+    )
+
+    limit = max(1, int(shortlist_limit))
+
+    return ranked[:limit], ranked
+
+
+def telegram_is_configured():
+    return bool(
+        os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+        and os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    )
+
+
+def send_telegram_alert(result, mode, run_id):
+    """Send one qualifying BUY alert; persist successful sends to prevent repeats."""
+    threshold = max(1, min(10, int(os.getenv("CONFIDENCE_THRESHOLD", "7"))))
+    if result.get("verdict") != "BUY" or int(result.get("confidence", 0)) < threshold:
+        return {"status": "not_eligible", "sent": False}
+
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        return {"status": "not_configured", "sent": False}
+
+    symbol = str(result.get("symbol", "UNKNOWN")).upper()
+    confidence = int(result.get("confidence", 0))
+    # A repeat of the same symbol/verdict/confidence is sent only once.
+    fingerprint = f"{symbol}|BUY|{confidence}"
+    alert_key = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
+
+    with sqlite3.connect(DB_PATH) as conn:
+        existing = conn.execute(
+            "SELECT status FROM telegram_alerts WHERE alert_key = ?",
+            (alert_key,)
+        ).fetchone()
+        if existing and existing[0] == "sent":
+            return {"status": "duplicate", "sent": False}
+
+    price = (result.get("price") or {}).get("live")
+    price_text = f"₹{float(price):,.2f}" if price is not None else "Unavailable"
+    mode_label = "DEMO / synthetic data" if mode == "demo" else "LIVE / latest available market data"
+    message = (
+        "📊 *TradeVista BUY research alert*\n\n"
+        f"*Stock:* {symbol} — {result.get('name', symbol)}\n"
+        f"*Verdict:* BUY\n"
+        f"*Confidence:* {confidence}/10\n"
+        f"*Price:* {price_text}\n"
+        f"*Reasoning:* {result.get('rationale', 'Not available')}\n"
+        f"*Key catalyst:* {result.get('key_catalyst', 'Not available')}\n\n"
+        f"*Data mode:* {mode_label}\n"
+        "_Research classification only — not financial advice. No orders placed._"
+    )
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    try:
+        response = requests.post(
+            url,
+            json={"chat_id": chat_id, "text": message, "parse_mode": "Markdown"},
+            timeout=15,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not payload.get("ok"):
+            raise RuntimeError(payload.get("description", "Telegram API rejected the message"))
+
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                """INSERT INTO telegram_alerts
+                   (alert_key, symbol, verdict, confidence, status, message, sent_at)
+                   VALUES (?, ?, 'BUY', ?, 'sent', ?, ?)
+                   ON CONFLICT(alert_key) DO UPDATE SET
+                       status='sent', message=excluded.message,
+                       sent_at=excluded.sent_at, error=NULL""",
+                (alert_key, symbol, confidence, message, now_ist()),
+            )
+            conn.commit()
+        return {"status": "sent", "sent": True}
+    except (requests.RequestException, ValueError, RuntimeError) as exc:
+        app.logger.warning("Telegram alert failed for %s: %s", symbol, exc)
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                """INSERT INTO telegram_alerts
+                   (alert_key, symbol, verdict, confidence, status, error)
+                   VALUES (?, ?, 'BUY', ?, 'failed', ?)
+                   ON CONFLICT(alert_key) DO UPDATE SET status='failed', error=excluded.error""",
+                (alert_key, symbol, confidence, str(exc)[:500]),
+            )
+            conn.commit()
+        return {"status": "failed", "sent": False, "error": str(exc)}
+
 
 def update_agent(agent_id, status, stats=None, message=None):
     with state_lock:
@@ -303,18 +552,45 @@ def run_agents(mode, run_id):
 
         delay = max(0.0, float(os.getenv("AGENT_DELAY", "0.35")))
 
+        
         # Step 1: Scout
         set_phase("scouting")
-        update_agent("scout", "working", message="Screening evidence bundles")
+        update_agent(
+            "scout",
+            "working",
+            message="Ranking stocks using technical screening evidence"
+        )
         time.sleep(delay)
-        if mode == "live":
-            shortlisted = bundles
-        else:
-            shortlisted = bundles[:max(1, int(os.getenv("DEMO_SHORTLIST", "4")))]
-        update_agent("scout", "done", {
-            "Scanned": len(bundles),
-            "Shortlisted": len(shortlisted)
-        }, "Shortlist ready")
+
+        shortlist_limit = max(
+            1,
+            int(os.getenv(
+                "SCOUT_SHORTLIST",
+                os.getenv("DEMO_SHORTLIST", "4")
+            ))
+        )
+
+        shortlisted, ranked_stocks = screen_stock_universe(
+            bundles,
+            shortlist_limit
+        )
+
+        top_candidate = (
+            f"Top candidate: {ranked_stocks[0]['symbol']} "
+            f"({ranked_stocks[0]['scout_score']}/100)"
+            if ranked_stocks else "No candidates available"
+        )
+
+        update_agent(
+            "scout",
+            "done",
+            {
+                "Scanned": len(bundles),
+                "Shortlisted": len(shortlisted)
+            },
+            top_candidate
+        )
+
 
         # Remaining roles become active in pipeline order.
         results = []
@@ -322,6 +598,9 @@ def run_agents(mode, run_id):
         
         llm_success_count = 0
         fallback_count = 0
+        telegram_sent = 0
+        telegram_failed = 0
+        telegram_skipped = 0
 
 
         # Process each stock through the analysis pipeline.
@@ -446,6 +725,26 @@ def run_agents(mode, run_id):
                     json.dumps(evidence, ensure_ascii=False)
                 ))
                 conn.commit()
+
+            # Messenger: send qualifying BUY alerts after the verdict is saved.
+            update_agent("messenger", "working", {
+                "Sent": telegram_sent,
+                "Engine": "Telegram API" if telegram_is_configured() else "Not configured",
+            }, "Checking BUY verdict against Telegram alert rules")
+            delivery = send_telegram_alert(result, mode, run_id)
+            if delivery["status"] == "sent":
+                telegram_sent += 1
+            elif delivery["status"] == "failed":
+                telegram_failed += 1
+            elif delivery["status"] in {"duplicate", "not_eligible", "not_configured"}:
+                telegram_skipped += 1
+
+            update_agent("messenger", "working", {
+                "Sent": telegram_sent,
+                "Engine": "Telegram API" if telegram_is_configured() else "Not configured",
+            }, (
+                f"Sent {telegram_sent}; failed {telegram_failed}; skipped {telegram_skipped}"
+            ))
     
         # Calculate final statistics from processed evidence.
         evidence_list = [item["evidence"] for item in results]
@@ -553,11 +852,14 @@ def run_agents(mode, run_id):
             f"rule-based fallback for {fallback_count}"
         ))
 
-        # Messenger is not connected to Telegram yet.
+        # Complete Messenger with delivery totals for this run.
         update_agent("messenger", "done", {
-            "Sent": 0,
-            "Engine": "Not configured",
-        }, "Telegram delivery not implemented yet")
+            "Sent": telegram_sent,
+            "Engine": "Telegram API" if telegram_is_configured() else "Not configured",
+        }, (
+            f"Telegram alerts: {telegram_sent} sent, {telegram_failed} failed, "
+            f"{telegram_skipped} skipped"
+        ))
 
         # Select the highest-confidence BUY as the top pick.
         top_pick = next(
@@ -653,6 +955,14 @@ def start():
             (now_ist(), mode, "queued")
         )
         run_id = cursor.lastrowid
+        
+                # Recover runs left unfinished by a previous application shutdown.
+        conn.execute("""
+            UPDATE runs
+            SET status = 'interrupted',
+                finished_at = ?
+            WHERE status IN ('running', 'queued')
+        """, (now_ist(),))
         conn.commit()
 
     thread = threading.Thread(
@@ -669,20 +979,158 @@ def status():
     return jsonify(snapshot)
 
 
+@app.post("/telegram/daily-summary")
+def telegram_daily_summary():
+    """Send a summary of completed research verdicts recorded today."""
+    if not telegram_is_configured():
+        return jsonify({"ok": False, "error": "Telegram is not configured. Check TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env."}), 503
+
+    local_now = datetime.now(IST)
+    day_start_dt = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+    day_start = day_start_dt.isoformat(timespec="seconds")
+    day_end = (day_start_dt + timedelta(days=1)).isoformat(timespec="seconds")
+    scheduled = request.args.get("scheduled") == "1"
+    summary_date = local_now.date().isoformat()
+
+    with sqlite3.connect(DB_PATH) as conn:
+        already_sent = conn.execute(
+            "SELECT 1 FROM telegram_daily_summaries WHERE summary_date = ? AND status = 'sent'",
+            (summary_date,),
+        ).fetchone()
+
+    if already_sent:
+        return jsonify({"ok": True, "message": "Today's daily summary was already sent."})
+
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("""
+            SELECT v.symbol, v.verdict, v.confidence, v.rationale, r.mode, r.started_at
+            FROM verdicts v
+            JOIN runs r ON r.id = v.run_id
+            WHERE r.status = 'completed'
+              AND r.started_at >= ? AND r.started_at < ?
+            ORDER BY v.confidence DESC, v.symbol ASC
+        """, (day_start, day_end)).fetchall()
+
+    if not rows:
+        return jsonify({"ok": False, "error": "No completed research results are recorded for today yet. Run TradeVista first."}), 404
+
+    counts = {name: sum(1 for row in rows if row["verdict"] == name) for name in ("BUY", "WATCH", "AVOID")}
+    buys = [row for row in rows if row["verdict"] == "BUY"]
+    top_buy = max(buys, key=lambda row: row["confidence"]) if buys else None
+    modes = sorted({str(row["mode"]).upper() for row in rows})
+    mode_label = ", ".join(modes)
+
+    lines = [
+        "📊 TRADEVISTA — DAILY RESEARCH SUMMARY",
+        f"Date: {local_now.strftime('%d %b %Y')}",
+        f"Completed stock analyses: {len(rows)}",
+        "",
+        f"🟢 BUY: {counts['BUY']}",
+        f"🟡 WATCH: {counts['WATCH']}",
+        f"🔴 AVOID: {counts['AVOID']}",
+        "",
+    ]
+    if top_buy:
+        lines.extend([
+            f"Top BUY candidate: {top_buy['symbol']}",
+            f"Confidence: {top_buy['confidence']}/10",
+            f"Reason: {(top_buy['rationale'] or 'Not available')[:500]}",
+        ])
+    else:
+        lines.append("No BUY verdict was recorded today.")
+    lines.extend(["", f"Data mode(s): {mode_label}", "Research summary only — not financial advice. No orders placed."])
+    message = "\n".join(lines)
+
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    try:
+        response = requests.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": chat_id, "text": message},
+            timeout=15,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not payload.get("ok"):
+            raise RuntimeError(payload.get("description", "Telegram API rejected the summary"))
+    except (requests.RequestException, ValueError, RuntimeError) as exc:
+        app.logger.warning("Daily Telegram summary failed: %s", exc)
+        with sqlite3.connect(DB_PATH) as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO telegram_daily_summaries (summary_date, status, error) VALUES (?, 'failed', ?)",
+                    (summary_date, str(exc)[:250]),
+                )
+                conn.commit()
+        return jsonify({"ok": False, "error": f"Telegram delivery failed: {str(exc)[:250]}"}), 502
+
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO telegram_daily_summaries (summary_date, status, sent_at, error) VALUES (?, 'sent', ?, NULL)",
+            (summary_date, datetime.now(IST).isoformat(timespec="seconds")),
+        )
+        conn.commit()
+
+    return jsonify({
+        "ok": True,
+        "message": "Daily research summary sent to Telegram.",
+        "stocks_analyzed": len(rows),
+        "counts": counts,
+        "top_buy": top_buy["symbol"] if top_buy else None,
+    })
+
+
 @app.get("/config")
 def config():
     return jsonify({
         "brand": os.getenv("BRAND", "TradeVista AI"),
         "agent_count": len(AGENTS),
         "confidence_threshold": int(os.getenv("CONFIDENCE_THRESHOLD", "7")),
+        "telegram_configured": telegram_is_configured(),
         "mode_options": ["demo", "live"],
         "live_mode_ready": True
     })
 
 
+def daily_summary_scheduler():
+    """Send one automatic Telegram summary per day at 18:00 Asia/Kolkata."""
+    app.logger.info("Daily Telegram summary scheduler started (18:00 IST).")
+    while True:
+        now = datetime.now(IST)
+        scheduled_time = now.replace(
+            hour=DAILY_SUMMARY_HOUR, minute=DAILY_SUMMARY_MINUTE,
+            second=0, microsecond=0,
+        )
+        if now >= scheduled_time:
+            day_key = now.date().isoformat()
+            with sqlite3.connect(DB_PATH) as conn:
+                sent = conn.execute(
+                    "SELECT 1 FROM telegram_daily_summaries WHERE summary_date = ? AND status = 'sent'",
+                    (day_key,),
+                ).fetchone()
+            if not sent:
+                try:
+                    with app.test_client() as client:
+                        response = client.post("/telegram/daily-summary?scheduled=1")
+                        if response.status_code not in (200, 404):
+                            app.logger.warning(
+                                "Scheduled daily summary returned HTTP %s: %s",
+                                response.status_code, response.get_data(as_text=True)[:250],
+                            )
+                except Exception:
+                    app.logger.exception("Scheduled Telegram summary attempt failed")
+        time.sleep(30)
+
+
+
 init_db()
 
 if __name__ == "__main__":
+    scheduler_thread = threading.Thread(
+        target=daily_summary_scheduler, name="telegram-daily-summary", daemon=True
+    )
+    scheduler_thread.start()
     port = int(os.getenv("PORT", "5000"))
     print(f"TradeVista AI service: http://127.0.0.1:{port}")
+    print("Automatic Telegram daily summary: 6:00 PM IST")
     app.run(host="127.0.0.1", port=port, debug=False, threaded=True)

@@ -20,14 +20,20 @@
     "position_pct": 75.0
   },
   "technicals": {
-    "rvol": 1.8,
-    "price_vs_sma_pct": 3.0,
-    "window_return_pct": 4.5,
-    "swing_high": 1520.0,
-    "swing_low": 1450.0,
-    "day_range_position_pct": 90.0,
-    "trend": "up"
-  },
+  "sma": 1456.30,
+  "price_vs_sma_pct": 3.0,
+  "ema": 1480.0,
+  "rsi": 62.0,
+  "macd": 12.5,
+  "macd_signal": 9.2,
+  "macd_histogram": 3.3,
+  "rvol": 1.8,
+  "window_return_pct": 4.5,
+  "swing_high": 1520.0,
+  "swing_low": 1450.0,
+  "day_range_position_pct": 90.0,
+  "trend": "up"
+},
   "analyst": {
     "consensus": "buy",
     "num_analysts": 25,

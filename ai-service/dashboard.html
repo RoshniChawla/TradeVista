@@ -412,6 +412,7 @@
           <option value="live">Live · Market data</option>
         </select>
         <button id="startButton" class="primary-button">▶ Start Agents</button>
+        <button id="summaryButton" class="primary-button" style="background:#16865b">✉ Send Daily Summary</button>
       </div>
     </section>
 
@@ -831,6 +832,32 @@ const openAnalyses = new Set(
         showAlert(error.message, "error");
         startButton.disabled = false;
         startButton.textContent = "▶ Start Agents";
+      }
+    });
+
+    const summaryButton = $("summaryButton");
+    summaryButton.addEventListener("click", async () => {
+      clearAlert();
+      summaryButton.disabled = true;
+      summaryButton.textContent = "Sending summary…";
+      try {
+        const response = await fetch("/telegram/daily-summary", { method: "POST" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Unable to send the daily summary.");
+        if (typeof result.stocks_analyzed !== "number") {
+  showAlert(result.message || "Today's daily summary was already sent.", "info");
+} else {
+  const counts = result.counts || {};
+  showAlert(
+    `Daily summary sent! ${result.stocks_analyzed} analyses · BUY ${counts.BUY || 0} · WATCH ${counts.WATCH || 0} · AVOID ${counts.AVOID || 0}.`,
+    "info"
+  );
+}
+      } catch (error) {
+        showAlert(error.message, "error");
+      } finally {
+        summaryButton.disabled = false;
+        summaryButton.textContent = "✉ Send Daily Summary";
       }
     });
 
